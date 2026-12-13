@@ -29,7 +29,8 @@ telegraphs fire on their fixed tiles.
 - **Terrain matters:** ash drifts give cover, obsidian rises give high
   ground, basalt pillars block movement and shots, coolant stops lava.
 - Clear a map and **draft 1 of 3 relics** (Ember Boots, Obsidian Edge,
-  Coolant Tanks, …). Heroes keep their wounds between maps. Bring down the
+  Coolant Tanks, …). Heroes keep their wounds between maps — a hero who fell
+  returns at 1 HP, never full. Bring down the
   **Kiln Tyrant** on map 3 — it telegraphs a whole eruption row.
 
 Enemies: Cinder Imp (fast stab), Ash Spitter (ranged spit at the tile you

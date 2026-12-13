@@ -163,7 +163,8 @@ function forecastNextCracks(state) {
   }
 }
 
-function spreadLava(state) {
+export function spreadLava(state) {
+  const oldLava = new Set(state.lava); // snapshot: newly melted tiles burn once, below
   let spread = 0;
   for (const k of state.cracks) {
     state.lava.add(k);
@@ -178,9 +179,10 @@ function spreadLava(state) {
   }
   state.cracks = new Set();
   if (spread) { log(state, `Lava spreads to ${spread} cracked tile${spread > 1 ? 's' : ''}.`); sfx.lava(); state.shake = Math.max(state.shake, 4); }
-  // Standing in old lava burns too.
+  // Standing in old lava burns too — only the pre-spread snapshot, so a unit
+  // on a just-melted crack is not burned a second time in the same phase.
   for (const u of state.units.filter(alive)) {
-    if (state.lava.has(key(u.x, u.y))) applyDamage(state, u, LAVA_DAMAGE, 'standing in lava');
+    if (oldLava.has(key(u.x, u.y))) applyDamage(state, u, LAVA_DAMAGE, 'standing in lava');
   }
   forecastNextCracks(state);
 }
@@ -400,7 +402,10 @@ export function checkEnd(state) {
     return true;
   }
   if (!enemies(state).length) {
-    state.heroHpCarry = Object.fromEntries(heroes(state).map((h) => [h.classId, h.hp]));
+    // Wounds carry between maps; a fallen hero returns at 1 HP, not full.
+    state.heroHpCarry = Object.fromEntries(
+      state.units.filter(isHero).map((h) => [h.classId, Math.max(1, h.hp)]),
+    );
     if (state.mapIndex >= MAPS.length - 1) {
       state.phase = 'victory';
       state.banner = 'EMBERFALL HELD!';

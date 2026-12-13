@@ -5,8 +5,8 @@ import { MAPS } from '../game/src/maps.js';
 import { reachableTiles, previewAttack, telegraphTiles, shiftTiles, forecastCracks, hasLineOfSight } from '../game/src/rules.js';
 import { makeUnit } from '../game/src/units.js';
 import { makeRng } from '../game/src/random.js';
-import { newCampaign, endTurn, clickTile, heroes, enemies, selectUnit } from '../game/src/game.js';
-import { key } from '../game/src/config.js';
+import { newCampaign, endTurn, clickTile, heroes, enemies, selectUnit, checkEnd, spreadLava, startMap } from '../game/src/game.js';
+import { key, LAVA_DAMAGE } from '../game/src/config.js';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
@@ -99,13 +99,38 @@ check('full turn: move, attack, end turn resolves telegraphs and lava', () => {
   assert.ok(enemies(state).some((e) => e.telegraph) || enemies(state).length === 0);
 });
 
-check('campaign can be won by clearing enemies (relic draft opens)', async () => {
-  const { checkEnd } = await import('../game/src/game.js');
+check('campaign can be won by clearing enemies (relic draft opens)', () => {
   const state = newCampaign(7);
   for (const e of enemies(state)) e.hp = 0;
   assert.ok(checkEnd(state));
   assert.equal(state.phase, 'relic');
   assert.equal(state.relicChoices.length, 3);
+});
+
+check('lava burns exactly once: crack tile and old lava both deal LAVA_DAMAGE', () => {
+  const state = newCampaign(11);
+  const [onCrack, onOldLava] = heroes(state);
+  state.lava = new Set([key(0, 0)]);
+  state.cracks = new Set([key(1, 0)]);
+  onCrack.x = 1; onCrack.y = 0; onCrack.shield = 0;
+  onOldLava.x = 0; onOldLava.y = 0; onOldLava.shield = 0;
+  const crackHp = onCrack.hp, oldHp = onOldLava.hp;
+  spreadLava(state);
+  assert.equal(onCrack.hp, crackHp - LAVA_DAMAGE, 'just-melted crack burns once, not twice');
+  assert.equal(onOldLava.hp, oldHp - LAVA_DAMAGE, 'standing in old lava burns once');
+  assert.ok(state.lava.has(key(1, 0)), 'crack became lava');
+});
+
+check('fallen hero carries 1 HP into the next map, not full HP', () => {
+  const state = newCampaign(13);
+  const fallen = heroes(state)[0];
+  fallen.hp = 0;
+  for (const e of enemies(state)) e.hp = 0;
+  assert.ok(checkEnd(state));
+  assert.equal(state.heroHpCarry[fallen.classId], 1);
+  startMap(state, 1);
+  const revived = heroes(state).find((h) => h.classId === fallen.classId);
+  assert.equal(revived.hp, 1, 'wounds carry: fallen hero returns at 1 HP');
 });
 
 console.log(`\n${passed} tests passed`);
