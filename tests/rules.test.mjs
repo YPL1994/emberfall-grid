@@ -1,0 +1,111 @@
+// Node test suite: pure rules + a full simulated campaign turn.
+// Run: node tests/rules.test.mjs
+import assert from 'node:assert';
+import { MAPS } from '../game/src/maps.js';
+import { reachableTiles, previewAttack, telegraphTiles, shiftTiles, forecastCracks, hasLineOfSight } from '../game/src/rules.js';
+import { makeUnit } from '../game/src/units.js';
+import { makeRng } from '../game/src/random.js';
+import { newCampaign, endTurn, clickTile, heroes, enemies, selectUnit } from '../game/src/game.js';
+import { key } from '../game/src/config.js';
+
+let passed = 0;
+const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
+
+check('every map is 10x8 with valid spawns', () => {
+  for (const map of MAPS) {
+    assert.equal(map.rows.length, 8);
+    for (const row of map.rows) assert.equal(row.length, 10);
+    for (const [, x, y] of [...map.heroes, ...map.enemies]) {
+      assert.ok(!'#v'.includes(map.rows[y][x]), `${map.id} spawn on wall/vent`);
+    }
+  }
+});
+
+check('movement flood fill respects walls, costs and occupancy', () => {
+  const map = MAPS[0];
+  const knight = makeUnit('hero', 'knight', 1, 3);
+  const blocker = makeUnit('enemy', 'imp', 2, 3);
+  const reach = reachableTiles(map, [knight, blocker], new Set(), knight);
+  assert.ok(!reach.has(key(2, 3)), 'occupied tile blocked');
+  assert.ok(!reach.has(key(1, 3)), 'start tile excluded');
+  assert.ok(reach.size > 8, 'knight has real options');
+  for (const k of reach.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    assert.ok(!'#v'.includes(map.rows[y][x]));
+  }
+});
+
+check('damage preview names cover and high ground', () => {
+  const map = MAPS[0];
+  const archer = makeUnit('hero', 'archer', 2, 2); // obsidian rise at (2,1)? use explicit below
+  archer.x = 2; archer.y = 1;
+  const imp = makeUnit('enemy', 'imp', 4, 2); // ash drift
+  const p = previewAttack(map, archer, imp);
+  assert.ok(p.notes.some((n) => n.includes('ash cover')));
+  assert.ok(p.notes.some((n) => n.includes('high ground')));
+  assert.equal(p.hit, 85 - 25 + 10);
+  imp.hp = 3;
+  assert.ok(previewAttack(map, archer, imp).kills);
+});
+
+check('line of sight blocked by pillars only', () => {
+  const map = MAPS[0];
+  assert.equal(hasLineOfSight(map, 6, 1, 8, 1), false); // pillar at (7,1)
+  assert.equal(hasLineOfSight(map, 0, 0, 3, 0), true);
+});
+
+check('telegraph geometry per class and push shifting', () => {
+  const brute = makeUnit('enemy', 'brute', 6, 5);
+  const hero = makeUnit('hero', 'knight', 4, 5);
+  const tiles = telegraphTiles(brute, hero);
+  assert.equal(tiles.length, 5);
+  assert.ok(tiles.some(([x, y]) => x === 5 && y === 5));
+  const shifted = shiftTiles(tiles, 1, 0);
+  assert.ok(shifted.some(([x, y]) => x === 6 && y === 5));
+  const tyrant = makeUnit('enemy', 'tyrant', 4, 3);
+  assert.equal(telegraphTiles(tyrant, hero).length, 5);
+});
+
+check('lava forecast never cracks coolant, walls or vents', () => {
+  const map = MAPS[1];
+  const lava = new Set([key(7, 3), key(8, 4), key(5, 3)]);
+  const heroList = [makeUnit('hero', 'knight', 2, 4)];
+  for (let seed = 1; seed <= 40; seed++) {
+    const cracks = forecastCracks(map, lava, new Set(), heroList, makeRng(seed), 3);
+    for (const [x, y] of cracks) assert.ok(!'~#v'.includes(map.rows[y][x]), `crack on ${map.rows[y][x]}`);
+  }
+});
+
+check('seeded RNG is deterministic', () => {
+  const a = makeRng(42), b = makeRng(42);
+  for (let i = 0; i < 20; i++) assert.equal(a.next(), b.next());
+});
+
+check('full turn: move, attack, end turn resolves telegraphs and lava', () => {
+  const state = newCampaign(20261214);
+  assert.equal(heroes(state).length, 4);
+  assert.equal(enemies(state).length, 5);
+  assert.ok(state.cracks.size > 0, 'lava forecast shown from turn 1');
+  const knight = heroes(state).find((h) => h.classId === 'knight');
+  selectUnit(state, knight);
+  clickTile(state, 3, 3); // move east
+  assert.equal(knight.x, 3);
+  const cracksBefore = new Set(state.cracks);
+  endTurn(state);
+  assert.equal(state.turn, 2);
+  assert.equal(state.phase, 'player');
+  for (const k of cracksBefore) assert.ok(state.lava.has(k), 'cracks became lava');
+  assert.ok(state.cracks.size > 0, 'new cracks forecast');
+  assert.ok(enemies(state).some((e) => e.telegraph) || enemies(state).length === 0);
+});
+
+check('campaign can be won by clearing enemies (relic draft opens)', async () => {
+  const { checkEnd } = await import('../game/src/game.js');
+  const state = newCampaign(7);
+  for (const e of enemies(state)) e.hp = 0;
+  assert.ok(checkEnd(state));
+  assert.equal(state.phase, 'relic');
+  assert.equal(state.relicChoices.length, 3);
+});
+
+console.log(`\n${passed} tests passed`);
