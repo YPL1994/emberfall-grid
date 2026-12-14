@@ -3,8 +3,8 @@
 // modules, no library and no network request) — and this program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
 // judge reads, with the vendored make.fun library. The game itself: four heroes on a 10x8 grid,
-// enemy attacks telegraphed a full turn ahead, lava spreading on a visible forecast, three maps
-// and a relic draft between them. Screenshots live in screenshots/ (1-cover.jpg is the cover).
+// enemy attacks telegraphed a full turn ahead, lava spreading on a visible forecast that rises
+// every 3 turns (Lava Tide), five maps, seven enemy kinds, and a 12-relic draft between maps. Screenshots live in screenshots/ (1-cover.jpg is the cover).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

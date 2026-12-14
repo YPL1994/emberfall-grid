@@ -73,6 +73,16 @@ export const ENEMY_CLASSES = {
     color: '#fda4af', dark: '#881337', telegraph: 'lance',
     blurb: 'Very fast. Telegraphs a 2-tile lance line.',
   },
+  sniper: {
+    name: 'Sulfur Sniper', glyph: 'S', hp: 8, move: 3, range: 4, damage: 4, speed: 6,
+    color: '#facc15', dark: '#854d0e', telegraph: 'snipe',
+    blurb: 'Long shot. Telegraphs your exact tile from range 4.',
+  },
+  golem: {
+    name: 'Basalt Golem', glyph: 'G', hp: 24, move: 2, range: 1, damage: 4, speed: 2,
+    color: '#a8a29e', dark: '#44403c', telegraph: 'slam',
+    blurb: 'Armored (3 shield). Telegraphs a cross slam for 4.',
+  },
   tyrant: {
     name: 'Kiln Tyrant', glyph: 'T', hp: 32, move: 2, range: 2, damage: 6, speed: 4,
     color: '#ff5d47', dark: '#7f1d1d', telegraph: 'eruption',
@@ -87,6 +97,12 @@ export const RELICS = [
   { id: 'tanks', name: 'Coolant Tanks', text: 'Quench recharges 1 turn faster; shields +2.' },
   { id: 'edge', name: 'Obsidian Edge', text: '+1 damage on every hero attack.' },
   { id: 'heart', name: 'Cinder Heart', text: 'Heroes heal 2 at the start of each turn.' },
+  { id: 'swift', name: 'Ember Sigil', text: 'Every hero ability recharges 1 turn faster.' },
+  { id: 'aegis', name: 'Aegis Plate', text: 'Heroes start every map with 3 shield.' },
+  { id: 'lens', name: 'Surveyor Lens', text: '+10% hit chance on every hero attack.' },
+  { id: 'phoenix', name: 'Phoenix Feather', text: 'A fallen hero returns next map at 6 HP, not 1.' },
+  { id: 'flood', name: 'Coolant Flood', text: 'Lava Tide forecasts 1 fewer crack each phase.' },
+  { id: 'greed', name: 'Ember Greed', text: 'Each kill scores 150 instead of 100.' },
 ];
 
 export const LAVA_DAMAGE = 4;

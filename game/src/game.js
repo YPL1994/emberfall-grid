@@ -49,6 +49,7 @@ export function startMap(state, index) {
       if (carry) h.hp = Math.min(h.maxHp, Math.max(1, carry));
     }
   }
+  if (state.relics.includes('aegis')) for (const h of heroes(state)) h.shield += 3;
   state.log = [state.map.objective, 'Red stripes = enemy attack next phase. Cracked tiles become lava.'];
   state.floaters = []; state.particles = []; state.undo = null; state.banner = null;
   for (const e of enemies(state)) setTelegraph(state, e);
@@ -109,6 +110,11 @@ export function pushUnit(state, unit, dx, dy) {
     return false;
   }
   unit.x = dest[0]; unit.y = dest[1];
+  if (state.lava.has(key(dest[0], dest[1]))) {
+    floater(state, dest[0], dest[1], 'INTO LAVA!', '#fdba74');
+    applyDamage(state, unit, LAVA_DAMAGE, 'shoved into lava');
+    log(state, `${unit.name} shoved INTO LAVA (+${LAVA_DAMAGE})!`);
+  }
   if (unit.telegraph) {
     unit.telegraph.tiles = shiftTiles(unit.telegraph.tiles, dx, dy);
     log(state, `${unit.name} pushed — its telegraph shifts with it!`);
@@ -124,12 +130,12 @@ export function setTelegraph(state, enemy) {
   const target = targets.slice().sort((a, b) =>
     manhattan(enemy.x, enemy.y, a.x, a.y) - manhattan(enemy.x, enemy.y, b.x, b.y))[0];
   const dist = manhattan(enemy.x, enemy.y, target.x, target.y);
-  const reach = { imp: 2, spitter: 4, brute: 2, wraith: 3, tyrant: 9 }[enemy.classId];
+  const reach = { imp: 2, spitter: 4, brute: 2, wraith: 3, sniper: 5, golem: 2, tyrant: 9 }[enemy.classId];
   if (dist > reach) { enemy.telegraph = null; return; }
   enemy.telegraph = {
     tiles: telegraphTiles(enemy, target),
     damage: enemy.damage,
-    label: { imp: 'Stab', spitter: 'Spit', brute: 'Slam', wraith: 'Lance', tyrant: 'Eruption' }[enemy.classId],
+    label: { imp: 'Stab', spitter: 'Spit', brute: 'Slam', wraith: 'Lance', sniper: 'Snipe', golem: 'Slam', tyrant: 'Eruption' }[enemy.classId],
   };
 }
 
@@ -157,8 +163,15 @@ function executeTelegraphs(state) {
 
 // --- lava -----------------------------------------------------------------
 
+// Lava Tide: the melt accelerates — one extra forecast crack every 3 turns
+// (cap 6), so stalling visibly drowns the board. Coolant Flood holds it back.
+export function lavaTide(state) {
+  const base = Math.min(6, 3 + Math.floor((state.turn - 1) / 3) + Math.floor(state.mapIndex / 2));
+  return Math.max(2, base - (state.relics.includes('flood') ? 1 : 0));
+}
+
 function forecastNextCracks(state) {
-  for (const [x, y] of forecastCracks(state.map, state.lava, state.cracks, heroes(state), state.rng, 3)) {
+  for (const [x, y] of forecastCracks(state.map, state.lava, state.cracks, heroes(state), state.rng, lavaTide(state))) {
     state.cracks.add(key(x, y));
   }
 }
@@ -205,7 +218,7 @@ function afterAction(state, unit) {
 }
 
 function rollAttack(state, attacker, defender, damage, label) {
-  const preview = previewAttack(state.map, attacker, defender, damage);
+  const preview = previewAttack(state.map, attacker, defender, damage, isHero(attacker) && state.relics.includes('lens') ? 10 : 0);
   attacker.lungeX = Math.sign(defender.x - attacker.x) * 0.25;
   attacker.lungeY = Math.sign(defender.y - attacker.y) * 0.25;
   if (state.rng.chance(preview.hit)) {
@@ -276,7 +289,7 @@ export function startAbility(state) {
       }
     }
     log(state, hit ? `Pyre Knight Cleaves ${hit} enem${hit > 1 ? 'ies' : 'y'}!` : 'Cleave swings at empty air.');
-    unit.cooldown = ability.cooldown;
+    unit.cooldown = Math.max(1, ability.cooldown - (state.relics.includes('swift') ? 1 : 0));
     sfx.blast(); state.shake = Math.max(state.shake, 5);
     afterAction(state, unit);
     return;
@@ -328,7 +341,7 @@ function useAbilityAt(state, unit, x, y) {
     log(state, `Quench cools ${cooled} tile${cooled === 1 ? '' : 's'}${target && isHero(target) ? ' and shields ' + target.name : ''}.`);
     sfx.quench();
   }
-  unit.cooldown = Math.max(1, ability.cooldown - (unit.classId === 'warden' && state.relics.includes('tanks') ? 1 : 0));
+  unit.cooldown = Math.max(1, ability.cooldown - (unit.classId === 'warden' && state.relics.includes('tanks') ? 1 : 0) - (state.relics.includes('swift') ? 1 : 0));
   afterAction(state, unit);
 }
 
@@ -404,7 +417,7 @@ export function checkEnd(state) {
   if (!enemies(state).length) {
     // Wounds carry between maps; a fallen hero returns at 1 HP, not full.
     state.heroHpCarry = Object.fromEntries(
-      state.units.filter(isHero).map((h) => [h.classId, Math.max(1, h.hp)]),
+      state.units.filter(isHero).map((h) => [h.classId, Math.max(state.relics.includes('phoenix') ? 6 : 1, h.hp)]),
     );
     if (state.mapIndex >= MAPS.length - 1) {
       state.phase = 'victory';
@@ -440,5 +453,5 @@ export function chooseRelic(state, index) {
 
 export function score(state) {
   const hpLeft = heroes(state).reduce((sum, h) => sum + h.hp, 0);
-  return state.kills * 100 + hpLeft * 5 + state.relics.length * 150 - state.turnsTotal * 10;
+  return state.kills * (state.relics.includes('greed') ? 150 : 100) + hpLeft * 5 + state.relics.length * 150 - state.turnsTotal * 10;
 }

@@ -19,7 +19,7 @@ export function makeUnit(kind, classId, x, y, bonuses = {}) {
     damage: base.damage + (kind === 'hero' ? (bonuses.damage || 0) : 0),
     speed: base.speed,
     moved: false, acted: false, rooted: false,
-    cooldown: 0, shield: 0,
+    cooldown: 0, shield: classId === 'golem' ? 3 : 0, // golem armor
     telegraph: null, // enemies: {tiles:[[x,y]...], damage, label}
     lungeX: 0, lungeY: 0, flash: 0,
   };

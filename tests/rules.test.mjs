@@ -5,8 +5,8 @@ import { MAPS } from '../game/src/maps.js';
 import { reachableTiles, previewAttack, telegraphTiles, shiftTiles, forecastCracks, hasLineOfSight } from '../game/src/rules.js';
 import { makeUnit } from '../game/src/units.js';
 import { makeRng } from '../game/src/random.js';
-import { newCampaign, endTurn, clickTile, heroes, enemies, selectUnit, checkEnd, spreadLava, startMap } from '../game/src/game.js';
-import { key, LAVA_DAMAGE } from '../game/src/config.js';
+import { newCampaign, endTurn, clickTile, heroes, enemies, selectUnit, checkEnd, spreadLava, startMap, lavaTide, pushUnit } from '../game/src/game.js';
+import { key, LAVA_DAMAGE, ENEMY_CLASSES, RELICS } from '../game/src/config.js';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
@@ -131,6 +131,53 @@ check('fallen hero carries 1 HP into the next map, not full HP', () => {
   startMap(state, 1);
   const revived = heroes(state).find((h) => h.classId === fallen.classId);
   assert.equal(revived.hp, 1, 'wounds carry: fallen hero returns at 1 HP');
+});
+
+check('v2 content: 5 maps, 7 enemy kinds, 12 relics, all spawns unique', () => {
+  assert.equal(MAPS.length, 5);
+  assert.equal(Object.keys(ENEMY_CLASSES).length, 7);
+  assert.equal(RELICS.length, 12);
+  for (const map of MAPS) {
+    const tiles = [...map.heroes, ...map.enemies].map(([, x, y]) => key(x, y));
+    assert.equal(new Set(tiles).size, tiles.length, `${map.id} overlapping spawns`);
+  }
+});
+
+check('sniper marks the hero tile, golem slams a cross with armor', () => {
+  const hero = makeUnit('hero', 'archer', 3, 5);
+  assert.deepEqual(telegraphTiles(makeUnit('enemy', 'sniper', 8, 5), hero), [[3, 5]]);
+  const golem = makeUnit('enemy', 'golem', 6, 5);
+  assert.equal(golem.shield, 3);
+  assert.equal(telegraphTiles(golem, hero).length, 5);
+});
+
+check('lava tide rises every 3 turns and Coolant Flood holds it back', () => {
+  const state = newCampaign(21);
+  assert.equal(lavaTide(state), 3);
+  state.turn = 4; assert.equal(lavaTide(state), 4);
+  state.turn = 10; assert.equal(lavaTide(state), 6);
+  state.relics = ['flood']; assert.equal(lavaTide(state), 5);
+});
+
+check('shoving a foe into lava deals LAVA_DAMAGE at once', () => {
+  const state = newCampaign(23);
+  const imp = enemies(state)[0];
+  imp.x = 5; imp.y = 3; imp.shield = 0;
+  state.lava = new Set([key(6, 3)]);
+  const hp = imp.hp;
+  assert.ok(pushUnit(state, imp, 1, 0));
+  assert.equal(imp.hp, hp - LAVA_DAMAGE);
+});
+
+check('phoenix feather revives at 6 HP and aegis shields at map start', () => {
+  const state = newCampaign(29);
+  state.relics = ['phoenix', 'aegis'];
+  heroes(state)[0].hp = 0;
+  for (const e of enemies(state)) e.hp = 0;
+  assert.ok(checkEnd(state));
+  startMap(state, 1);
+  assert.equal(heroes(state)[0].hp, 6);
+  assert.ok(heroes(state).every((h) => h.shield >= 3));
 });
 
 console.log(`\n${passed} tests passed`);

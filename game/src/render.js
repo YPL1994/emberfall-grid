@@ -4,7 +4,7 @@
 
 import { VIEW_W, VIEW_H, COLS, ROWS, TILE, BOARD_X, BOARD_Y, PANEL_X, PANEL_W, HERO_CLASSES, ENEMY_CLASSES, key, manhattan } from './config.js';
 import { terrainAt } from './maps.js';
-import { heroes, enemies, selected, turnOrder, moveRange, score } from './game.js';
+import { heroes, enemies, selected, turnOrder, moveRange, score, lavaTide } from './game.js';
 import { previewAttack, inRange, crossTiles, unitAt } from './rules.js';
 import { isMuted } from './audio.js';
 
@@ -17,7 +17,7 @@ export const BUTTONS = {
 export const RELIC_CARDS = [0, 1, 2].map((i) => ({ x: 150 + i * 340, y: 300, w: 310, h: 190 }));
 export const RESTART_BUTTON = { x: 490, y: 470, w: 300, h: 60 };
 
-const SHORT = { knight: 'KNIGHT', archer: 'ARCHER', mage: 'MAGE', warden: 'WARDEN', imp: 'IMP', spitter: 'SPITTER', brute: 'BRUTE', wraith: 'WRAITH', tyrant: 'TYRANT' };
+const SHORT = { knight: 'KNIGHT', archer: 'ARCHER', mage: 'MAGE', warden: 'WARDEN', imp: 'IMP', spitter: 'SPITTER', brute: 'BRUTE', wraith: 'WRAITH', sniper: 'SNIPER', golem: 'GOLEM', tyrant: 'TYRANT' };
 const tileXY = (x, y) => [BOARD_X + x * TILE, BOARD_Y + y * TILE];
 
 function rr(ctx, x, y, w, h, r) {
@@ -79,7 +79,7 @@ function drawBackground(ctx, state, t) {
 
 function drawTopBar(ctx, state) {
   text(ctx, 'EMBERFALL GRID', 24, 30, 34, '#fdba74', 'left', 900);
-  text(ctx, 'lava spreads · attacks telegraph · push or dodge', 26, 58, 15, '#d6c7bd', 'left', 600);
+  text(ctx, '5 maps · 7 foes · 12 relics · lava tide', 26, 58, 15, '#d6c7bd', 'left', 700);
   text(ctx, state.map.name.toUpperCase(), 724, 28, 22, '#fff7ed', 'right', 900);
   text(ctx, `TURN ${state.turn}   ·   ENEMIES LEFT ${enemies(state).length}   ·   SCORE ${score(state)}`, 724, 56, 16, '#fcd9b8', 'right', 800);
   const danger = heroes(state).filter((h) => enemies(state).some((e) => e.telegraph?.tiles.some(([x, y]) => x === h.x && y === h.y)));
@@ -245,7 +245,7 @@ function drawUnit(ctx, state, u, t) {
     ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
     text(ctx, '▼', cx, py - 2, 18, '#ffffff', 'center', 900);
   }
-  drawFigure(ctx, u, cx, cy, u.classId === 'brute' || u.classId === 'tyrant' ? 1.18 : 1);
+  drawFigure(ctx, u, cx, cy, ['brute', 'tyrant', 'golem'].includes(u.classId) ? 1.18 : 1);
   if (u.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${u.flash * 0.55})`;
     ctx.beginPath(); ctx.arc(cx, cy, 26, 0, 7); ctx.fill();
@@ -339,6 +339,22 @@ export function drawFigure(ctx, u, cx, cy, s = 1) {
       ctx.fillStyle = '#1f1025'; ctx.beginPath(); ctx.arc(0, -14, 9, 0, 7); ctx.fill();
       ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(-3.5, -14, 2.2, 0, 7); ctx.arc(3.5, -14, 2.2, 0, 7); ctx.fill();
       break;
+    case 'sniper': // slim hood + long rifle + scope glint
+      body(() => { ctx.moveTo(0, -24); ctx.lineTo(13, 24); ctx.lineTo(-13, 24); ctx.closePath(); }, c);
+      body(() => { ctx.arc(0, -12, 8, 0, 7); }, '#451a03');
+      ctx.strokeStyle = '#292524'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(28, -18); ctx.stroke();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(10, -6, 3.4, 0, 7); ctx.fill();
+      ctx.fillStyle = d; ctx.fillRect(-13, 14, 26, 6);
+      break;
+    case 'golem': // blocky stone slabs + glowing core crack
+      body(() => { ctx.moveTo(-20, 26); ctx.lineTo(-20, -14); ctx.lineTo(20, -14); ctx.lineTo(20, 26); ctx.closePath(); }, c);
+      body(() => { ctx.rect(-11, -27, 22, 15); }, d);
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(0, 4, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, 4, 3.4, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,16,14,0.8)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-20, 2); ctx.lineTo(20, 2); ctx.moveTo(0, -14); ctx.lineTo(0, -4); ctx.stroke();
+      break;
     case 'tyrant': // furnace crown boss
       body(() => { ctx.moveTo(-23, 26); ctx.lineTo(-19, -10); ctx.lineTo(19, -10); ctx.lineTo(23, 26); ctx.closePath(); }, c);
       ctx.fillStyle = '#451a03';
@@ -360,8 +376,9 @@ function drawPanel(ctx, state, t) {
   text(ctx, 'TURN ORDER', x, 94, 15, '#fcd9b8', 'left', 900);
   text(ctx, state.phase === 'player' ? '— your move' : state.phase === 'enemy' ? '— enemy phase' : '', x + 118, 94, 14, '#d6c7bd', 'left', 700);
   const order = turnOrder(state);
+  const step = order.length > 1 ? Math.min(46, (PANEL_W - 44) / (order.length - 1)) : 46;
   order.forEach((u, i) => {
-    const cx = x + 24 + i * 46, cy = 130;
+    const cx = x + 22 + i * step, cy = 130;
     const active = (u.kind === 'hero') === (state.phase === 'player');
     rr(ctx, cx - 21, cy - 24, 42, 52, 8);
     ctx.fillStyle = active ? 'rgba(45,212,191,0.16)' : 'rgba(255,255,255,0.05)';
@@ -429,7 +446,7 @@ function drawPreview(ctx, state) {
   const unit = selected(state);
   const hoverUnit = state.hover ? unitAt(state.units, state.hover.x, state.hover.y) : null;
   if (unit && hoverUnit && hoverUnit.kind === 'enemy' && state.phase === 'player') {
-    const p = previewAttack(state.map, unit, hoverUnit);
+    const p = previewAttack(state.map, unit, hoverUnit, unit.damage, state.relics.includes('lens') ? 10 : 0);
     const reachable = inRange(state.map, unit, hoverUnit.x, hoverUnit.y);
     text(ctx, `${unit.name} → ${hoverUnit.name}:  ${p.hit}% to hit · ${p.damage} damage${p.kills ? ' · KILLS!' : ''}`,
       x + 14, y + 44, 17, p.kills ? '#fde68a' : '#ffffff', 'left', 900);
@@ -459,8 +476,8 @@ function drawForecast(ctx, state) {
   rr(ctx, x, y, PANEL_W, 56, 12);
   ctx.fillStyle = 'rgba(67,20,7,0.92)'; ctx.fill();
   ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, '🌋 LAVA FORECAST', x + 14, y + 17, 15, '#fdba74', 'left', 900);
-  text(ctx, `${state.cracks.size} cracked tiles melt next phase · lava burns 4 · coolant blocks it`,
+  text(ctx, `🌋 LAVA TIDE ${lavaTide(state)} — rises every 3 turns`, x + 14, y + 17, 15, '#fdba74', 'left', 900);
+  text(ctx, `${state.cracks.size} cracked tiles melt next phase · shove foes into lava +4`,
     x + 14, y + 40, 14.5, '#ffedd5', 'left', 700);
   if (state.relics.length) {
     text(ctx, 'Relics: ' + state.relics.join(', '), x + PANEL_W - 14, y + 17, 13, '#fde68a', 'right', 800);
@@ -519,7 +536,7 @@ function drawRelicChoice(ctx, state) {
   ctx.fillStyle = 'rgba(8,4,8,0.58)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   text(ctx, 'MAP CLEARED!', VIEW_W / 2, 190, 52, '#fde68a', 'center', 900);
-  text(ctx, `Score ${score(state)} · heroes keep their wounds · choose 1 relic for ${state.mapIndex + 2 <= 3 ? 'the next map' : ''}`,
+  text(ctx, `Score ${score(state)} · heroes keep their wounds · choose 1 relic for map ${state.mapIndex + 2} of 5`,
     VIEW_W / 2, 238, 19, '#fff7ed', 'center', 800);
   state.relicChoices.forEach((relic, i) => {
     const card = RELIC_CARDS[i];
@@ -562,7 +579,8 @@ function drawHelp(ctx) {
     'Lava burns for 4. Coolant channels block lava spread forever.',
     'Ash drifts give cover (−25% to be hit); obsidian rises give +10% to hit.',
     'Hover any enemy for the exact hit chance, damage and kill preview.',
-    'Clear 3 maps, draft a relic after each, and drop the Kiln Tyrant.',
+    'Clear 5 maps, draft 1 of 12 relics after each, drop the Kiln Tyrant.',
+    'Lava Tide rises every 3 turns. Shoving a foe into lava deals +4 at once.',
     '',
     'Mouse: select / move / attack.  Tab: next hero.  Arrows+Enter: cursor play.',
     'Q ability · W wait · U undo move · Space end turn · M mute · R restart · H help',

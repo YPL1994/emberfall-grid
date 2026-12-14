@@ -6,7 +6,9 @@
 
 A complete turn-based tactics game in plain static files. Four heroes —
 **Pyre Knight, Ash Archer, Cinder Mage, Quench Warden** — fight across
-**three hand-built maps** while the floor melts under them. Every enemy
+**five hand-built maps** while the floor melts under them — and the
+**Lava Tide rises**: one extra forecast crack every 3 turns, so stalling
+drowns the board. Shoving an enemy into lava deals +4 at once. Every enemy
 **telegraphs its attack a full turn ahead** (red striped tiles with the
 damage number on them), and **lava spreads on a forecast**: cracked tiles
 are shown before they melt, coolant channels block the spread forever.
@@ -28,14 +30,15 @@ telegraphs fire on their fixed tiles.
   The Quench Warden can cool lava and cracks back to safe ground.
 - **Terrain matters:** ash drifts give cover, obsidian rises give high
   ground, basalt pillars block movement and shots, coolant stops lava.
-- Clear a map and **draft 1 of 3 relics** (Ember Boots, Obsidian Edge,
-  Coolant Tanks, …). Heroes keep their wounds between maps — a hero who fell
-  returns at 1 HP, never full. Bring down the
-  **Kiln Tyrant** on map 3 — it telegraphs a whole eruption row.
+- Clear a map and **draft 1 of 3 from 12 relics** (Ember Boots, Surveyor Lens,
+  Phoenix Feather, Coolant Flood, …). Heroes keep their wounds between maps —
+  a hero who fell returns at 1 HP, never full. Bring down the
+  **Kiln Tyrant** on map 5 — it telegraphs a whole eruption row.
 
-Enemies: Cinder Imp (fast stab), Ash Spitter (ranged spit at the tile you
-stood on), Magma Brute (cross slam), Ember Wraith (2-tile lance), and the
-Kiln Tyrant boss.
+Seven enemy kinds: Cinder Imp (fast stab), Ash Spitter (spit at the tile you
+stood on), Magma Brute (cross slam), Ember Wraith (2-tile lance), Sulfur
+Sniper (marks your tile from range 4), Basalt Golem (armored cross slam),
+and the Kiln Tyrant boss.
 
 **Controls:** mouse select/move/attack · Tab next hero · Q ability ·
 W wait · U undo move · Space end turn · arrows + Enter cursor play ·
@@ -54,7 +57,7 @@ writes the dossier the judge reads.
 ## Structure
 
 One job per file under `game/src/`: `config.js` (numbers and classes),
-`maps.js` (the three maps), `units.js`, `rules.js` (pure movement, line of
+`maps.js` (the five maps), `units.js`, `rules.js` (pure movement, line of
 sight, damage preview, telegraph geometry, lava forecast — unit-tested in
 node), `game.js` (turn flow, abilities, enemy phase, relic draft),
 `render.js` (canvas board, silhouettes, panel), `input.js`, `audio.js`

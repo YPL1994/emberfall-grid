@@ -42,7 +42,7 @@ export function applyShot(state, shot) {
     state.log = [
       'Ash Archer lines up the Magma Brute — preview says it can drop.',
       'Spitter telegraphs the Archer tile: shoot, then step off!',
-      'Lava forecast: 3 cracked tiles melt next phase.',
+      'Lava Tide 3: cracked tiles melt next phase — shove foes in!',
     ];
   } else if (shot === 'telegraph') {
     startMap(state, 1);
@@ -73,9 +73,9 @@ export function applyShot(state, shot) {
       'Mage stands in the Spitter telegraph: burst, then move!',
     ];
   } else if (shot === 'boss') {
-    startMap(state, 2);
+    startMap(state, 4);
     state.time = 10;
-    state.turn = 2; state.turnsTotal = 13; state.kills = 11; state.relics = ['boots', 'edge'];
+    state.turn = 2; state.turnsTotal = 21; state.kills = 24; state.relics = ['boots', 'edge', 'lens'];
     place(state, 'knight', 4, 5, 16);
     const archer = place(state, 'archer', 3, 5, 11);
     place(state, 'mage', 6, 6, 10);
@@ -89,6 +89,8 @@ export function applyShot(state, shot) {
     telegraph(byClass(state, 'wraith'), [[6, 4], [5, 4]], 'Lance');
     telegraph(byClass(state, 'spitter'), [[6, 6]], 'Spit');
     telegraph(byClass(state, 'imp', 0), [[2, 4]], 'Stab');
+    const sniper = place(state, 'sniper', 8, 5, 8);
+    telegraph(sniper, [[3, 5]], 'Snipe');
     state.lava.add(key(3, 2)); state.lava.add(key(6, 2)); state.lava.add(key(4, 4));
     state.cracks = new Set([key(3, 3), key(5, 3), key(5, 4)]);
     selectUnit(state, archer);
@@ -109,8 +111,8 @@ export function applyShot(state, shot) {
     state.cracks = new Set([key(5, 3)]);
     state.phase = 'relic';
     state.banner = 'MAP CLEARED!';
-    state.relicChoices = [RELICS[0], RELICS[4], RELICS[3]];
-    state.log = ['Caldera Steps cleared in 6 turns.', 'Choose a relic for the Shattered Causeway.'];
+    state.relicChoices = [RELICS[6], RELICS[8], RELICS[9]]; // Ember Sigil / Surveyor Lens / Phoenix Feather
+    state.log = ['Caldera Steps cleared in 6 turns.', 'Choose 1 of 12 relics for the Shattered Causeway.'];
   }
   return state;
 }

@@ -62,9 +62,10 @@ export function inRange(map, attacker, tx, ty, range = attacker.range) {
 
 // The exact preview the UI shows before you commit: hit chance with every
 // modifier named, damage, and whether it kills.
-export function previewAttack(map, attacker, defender, damage = attacker.damage) {
+export function previewAttack(map, attacker, defender, damage = attacker.damage, hitBonus = 0) {
   const notes = [];
-  let hit = attacker.range > 1 ? 85 : 92;
+  let hit = (attacker.range > 1 ? 85 : 92) + hitBonus;
+  if (hitBonus) notes.push(`Surveyor Lens +${hitBonus}%`);
   const defTerrain = TERRAIN[terrainAt(map, defender.x, defender.y)];
   const atkTerrain = TERRAIN[terrainAt(map, attacker.x, attacker.y)];
   if (defTerrain.cover) { hit -= defTerrain.cover; notes.push('ash cover −25%'); }
@@ -92,8 +93,10 @@ export function telegraphTiles(enemy, target) {
       return [[tx, ty]];
     }
     case 'spitter':
+    case 'sniper':
       return [[target.x, target.y]];
-    case 'brute': {
+    case 'brute':
+    case 'golem': {
       const cx = x + Math.sign(target.x - x), cy = y + Math.sign(target.y - y);
       return [[cx, cy], [cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
     }
